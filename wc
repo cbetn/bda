@@ -1,0 +1,430 @@
+import java.io.IOException;
+import java.util.StringTokenizer;
+
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+
+public class WordCount {
+
+  public static class TokenizerMapper
+       extends Mapper<Object, Text, Text, IntWritable>{
+
+    private final static IntWritable one = new IntWritable(1);
+    private Text word = new Text();
+
+    public void map(Object key, Text value, Context context
+                    ) throws IOException, InterruptedException {
+      StringTokenizer itr = new StringTokenizer(value.toString());
+      while (itr.hasMoreTokens()) {
+        word.set(itr.nextToken());
+        context.write(word, one);
+      }
+    }
+  }
+
+  public static class IntSumReducer
+       extends Reducer<Text,IntWritable,Text,IntWritable> {
+    private IntWritable result = new IntWritable();
+
+    public void reduce(Text key, Iterable<IntWritable> values,
+                       Context context
+                       ) throws IOException, InterruptedException {
+      int sum = 0;
+      for (IntWritable val : values) {
+        sum += val.get();
+      }
+      result.set(sum);
+      context.write(key, result);
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    Configuration conf = new Configuration();
+    Job job = Job.getInstance(conf, "word count");
+    job.setJarByClass(WordCount.class);
+    job.setMapperClass(TokenizerMapper.class);
+    job.setCombinerClass(IntSumReducer.class);
+    job.setReducerClass(IntSumReducer.class);
+    job.setOutputKeyClass(Text.class);
+    job.setOutputValueClass(IntWritable.class);
+    FileInputFormat.addInputPath(job, new Path(args[0]));
+    FileOutputFormat.setOutputPath(job, new Path(args[1]));
+    System.exit(job.waitForCompletion(true) ? 0 : 1);
+  }
+}
+
+
+
+
+#matrix difference
+import java.io.IOException;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+public class matrixdifference {
+   // ================= MAPPER =================
+   public static class DifferenceMapper
+           extends Mapper<Object, Text, Text, Text> {
+       @Override
+       public void map(Object key, Text value, Context context)
+               throws IOException, InterruptedException {
+           // Read one line
+           String line = value.toString().trim();
+           // Skip empty lines
+           if (line.isEmpty()) {
+               return;
+           }
+           // Split input
+           String[] parts = line.split(",");
+           // Validate
+           if (parts.length != 4) {
+               System.out.println("Invalid Line: " + line);
+               return;
+           }
+           // Input format:
+           // M,i,j,value
+           // N,i,j,value
+           String matrixName = parts[0];
+           int i = Integer.parseInt(parts[1]);
+           int j = Integer.parseInt(parts[2]);
+           int val = Integer.parseInt(parts[3]);
+           // Key = matrix position
+           Text outputKey = new Text(i + "," + j);
+           // Value = matrix name + value
+           Text outputValue = new Text(matrixName + "," + val);
+           context.write(outputKey, outputValue);
+       }
+   }
+   // ================= REDUCER =================
+   public static class DifferenceReducer
+           extends Reducer<Text, Text,
+                           Text, IntWritable> {
+       @Override
+       public void reduce(Text key,
+                          Iterable<Text> values,
+                          Context context)
+               throws IOException, InterruptedException {
+           int mValue = 0;
+           int nValue = 0;
+           // Get values from matrices
+           for (Text val : values) {
+               String[] parts = val.toString().split(",");
+               String matrixName = parts[0];
+               int number = Integer.parseInt(parts[1]);
+               if (matrixName.equals("M")) {
+                   mValue = number;
+               } else if (matrixName.equals("N")) {
+                   nValue = number;
+               }
+           }
+           // Matrix Difference = M - N
+           int difference = mValue - nValue;
+           context.write(key, new IntWritable(difference));
+       }
+   }
+   // ================= DRIVER =================
+   public static void main(String[] args)
+           throws Exception {
+       // Check arguments
+       if (args.length != 2) {
+           System.out.println(
+                   "Usage: MatrixDifference <input> <output>");
+           System.exit(1);
+       }
+       Configuration conf = new Configuration();
+       Job job = Job.getInstance(conf,
+               "Matrix Difference");
+       job.setJarByClass(matrixdifference.class);
+       // Mapper and Reducer
+       job.setMapperClass(DifferenceMapper.class);
+       job.setReducerClass(DifferenceReducer.class);
+       // Output types
+       job.setMapOutputKeyClass(Text.class);
+       job.setMapOutputValueClass(Text.class);
+       job.setOutputKeyClass(Text.class);
+       job.setOutputValueClass(IntWritable.class);
+       // Input path
+       FileInputFormat.addInputPath(
+               job,
+               new Path(args[0]));
+       // Output path
+       FileOutputFormat.setOutputPath(
+               job,
+               new Path(args[1]));
+       System.out.println("Job Started...");
+       System.out.println("Input  : " + args[0]);
+       System.out.println("Output : " + args[1]);
+       // Run job
+       boolean success = job.waitForCompletion(true);
+       if (success) {
+           System.out.println("Matrix Difference Completed");
+       } else {
+           System.out.println("Job Failed");
+       }
+       System.exit(success ? 0 : 1);
+   }
+}
+
+
+#matrix addition
+import java.io.IOException;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+public class matrixaddition {
+   // ================= MAPPER =================
+   public static class AddMapper
+           extends Mapper<Object, Text, Text, IntWritable> {
+       @Override
+       public void map(Object key, Text value, Context context)
+               throws IOException, InterruptedException {
+           // Read one line
+           String line = value.toString().trim();
+           // Skip empty lines
+           if (line.isEmpty()) {
+               return;
+           }
+           // Split input
+           String[] parts = line.split(",");
+           // Validate
+           if (parts.length != 4) {
+               System.out.println("Invalid Line: " + line);
+               return;
+           }
+           // Input format:
+           // M,i,j,value
+           // N,i,j,value
+           int i = Integer.parseInt(parts[1]);
+           int j = Integer.parseInt(parts[2]);
+           int val = Integer.parseInt(parts[3]);
+           // Key = matrix position
+           Text outputKey = new Text(i + "," + j);
+           // Value = matrix value
+           IntWritable outputValue = new IntWritable(val);
+           context.write(outputKey, outputValue);
+       }
+   }
+   // ================= REDUCER =================
+   public static class AddReducer
+           extends Reducer<Text, IntWritable,
+                           Text, IntWritable> {
+       @Override
+       public void reduce(Text key,
+                          Iterable<IntWritable> values,
+                          Context context)
+               throws IOException, InterruptedException {
+           int sum = 0;
+           // Add matrix values
+           for (IntWritable val : values) {
+               sum += val.get();
+           }
+           context.write(key, new IntWritable(sum));
+       }
+   }
+   // ================= DRIVER =================
+   public static void main(String[] args)
+           throws Exception {
+       // Check arguments
+       if (args.length != 2) {
+           System.out.println(
+                   "Usage: MatrixAddition <input> <output>");
+           System.exit(1);
+       }
+       Configuration conf = new Configuration();
+       Job job = Job.getInstance(conf,
+               "Matrix Addition");
+       job.setJarByClass(matrixaddition.class);
+       // Mapper and Reducer
+       job.setMapperClass(AddMapper.class);
+       job.setReducerClass(AddReducer.class);
+       // Output types
+       job.setMapOutputKeyClass(Text.class);
+       job.setMapOutputValueClass(IntWritable.class);
+       job.setOutputKeyClass(Text.class);
+       job.setOutputValueClass(IntWritable.class);
+       // Input path
+       FileInputFormat.addInputPath(
+               job,
+               new Path(args[0]));
+       // Output path
+       FileOutputFormat.setOutputPath(
+               job,
+               new Path(args[1]));
+       System.out.println("Job Started...");
+       System.out.println("Input  : " + args[0]);
+       System.out.println("Output : " + args[1]);
+       // Run job
+       boolean success = job.waitForCompletion(true);
+       if (success) {
+           System.out.println("Matrix Addition Completed");
+       } else {
+           System.out.println("Job Failed");
+       }
+       System.exit(success ? 0 : 1);
+   }
+}
+
+
+
+
+#matrix mul
+package Counting2;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+public class matrix {
+   // ================= MAPPER =================
+   public static class MatrixMapper
+           extends Mapper<Object, Text, Text, Text> {
+       @Override
+       public void map(Object key, Text value, Context context)
+               throws IOException, InterruptedException {
+           // Read one line
+           String line = value.toString().trim();
+           // Skip empty lines
+           if (line.isEmpty()) {
+               return;
+           }
+           // Split input
+           String[] parts = line.split(",");
+           // Validate input format
+           if (parts.length != 4) {
+               System.out.println("Invalid Input Line: " + line);
+               return;
+           }
+           // Input format:
+           // M,i,j,value
+           // N,i,j,value
+           String matrixName = parts[0];
+           int i = Integer.parseInt(parts[1]);
+           int j = Integer.parseInt(parts[2]);
+           int val = Integer.parseInt(parts[3]);
+           // ===== MATRIX M =====
+           if (matrixName.equals("A")) {
+               // Send to all columns
+               for (int col = 0; col < 2; col++) {
+                   // Key = result matrix position
+                   Text outputKey = new Text(i + "," + col);
+                   // Value = matrixName,k,value
+                   Text outputValue =
+                           new Text("A," + j + "," + val);
+                   context.write(outputKey, outputValue);
+               }
+           }
+           // ===== MATRIX N =====
+           else if (matrixName.equals("B")) {
+               // Send to all rows
+               for (int row = 0; row < 2; row++) {
+                   Text outputKey = new Text(row + "," + j);
+                   Text outputValue =
+                           new Text("B," + i + "," + val);
+                   context.write(outputKey, outputValue);
+               }
+           }
+       }
+   }
+   // ================= REDUCER =================
+   public static class MatrixReducer
+           extends Reducer<Text, Text, Text, IntWritable> {
+       @Override
+       public void reduce(Text key,
+                          Iterable<Text> values,
+                          Context context)
+               throws IOException, InterruptedException {
+           // Store matrix values
+           Map<Integer, Integer> mapM = new HashMap<>();
+           Map<Integer, Integer> mapN = new HashMap<>();
+           // Separate M and N values
+           for (Text val : values) {
+               String[] parts = val.toString().split(",");
+               String matrixName = parts[0];
+               int k = Integer.parseInt(parts[1]);
+               int value = Integer.parseInt(parts[2]);
+               if (matrixName.equals("A")) {
+                   mapM.put(k, value);
+               } else if (matrixName.equals("B")) {
+                   mapN.put(k, value);
+               }
+           }
+           // Multiply and sum
+           int result = 0;
+           for (int k : mapM.keySet()) {
+               if (mapN.containsKey(k)) {
+                   result += mapM.get(k) * mapN.get(k);
+               }
+           }
+           // Write output
+           context.write(key, new IntWritable(result));
+       }
+   }
+   // ================= DRIVER =================
+   public static void main(String[] args) throws Exception {
+       // Check arguments
+       if (args.length != 2) {
+           System.out.println(
+                   "Usage: matrix <input path> <output path>");
+           System.exit(1);
+       }
+       Configuration conf = new Configuration();
+       Job job = Job.getInstance(conf,
+               "Matrix Multiplication");
+       job.setJarByClass(matrix.class);
+       // Mapper and Reducer
+       job.setMapperClass(MatrixMapper.class);
+       job.setReducerClass(MatrixReducer.class);
+       // Output types
+       job.setMapOutputKeyClass(Text.class);
+       job.setMapOutputValueClass(Text.class);
+       job.setOutputKeyClass(Text.class);
+       job.setOutputValueClass(IntWritable.class);
+       // Input path
+       FileInputFormat.addInputPath(
+               job,
+               new Path(args[0]));
+       // Output path
+       FileOutputFormat.setOutputPath(
+               job,
+               new Path(args[1]));
+       System.out.println("Job Started...");
+       System.out.println("Input  : " + args[0]);
+       System.out.println("Output : " + args[1]);
+       // Run job
+       boolean success = job.waitForCompletion(true);
+       if (success) {
+           System.out.println("Job Completed Successfully");
+       } else {
+           System.out.println("Job Failed");
+       }
+       System.exit(success ? 0 : 1);
+   }
+
+
+
